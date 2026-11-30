@@ -24,16 +24,6 @@ function colorsFor(abbr) {
 // nuevo que aun no abre; Washington, Chicago, Denver y Kansas City tienen
 // proyectos de estadio nuevo anunciados pero no construidos todavia).
 const VENUE_INFO = {
-  ARI: "Techo retráctil",
-  ATL: "Techo retráctil",
-  BAL: "Aire libre · frío moderado, lluvia ocasional",
-  BUF: "Aire libre con canopy parcial (estadio nuevo 2026) · frío, nieve, viento",
-  CAR: "Aire libre · templado y húmedo",
-  CHI: "Aire libre · frío, viento y nieve",
-  CIN: "Aire libre · frío en invierno",
-  CLE: "Aire libre · frío, viento y nieve",
-  DAL: "Techo retráctil",
-  DEN: "Aire libre · frío, seco, posible nieve (altitud)",
   ARI: "Techo retráctil (se abre o cierra según el clima de ese día, no sabemos cuál para cada partido)",
   ATL: "Techo retráctil (se abre o cierra según el clima de ese día, no sabemos cuál para cada partido)",
   BAL: "Siempre al aire libre · frío moderado, lluvia ocasional",
