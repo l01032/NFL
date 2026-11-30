@@ -8,7 +8,7 @@
 </head>
 <body>
   <header>
-    <h1 onclick="showTeamGrid()">🏈 NFL Stats Local</h1>
+    <h1 onclick="showTeamGrid()">🏈 ESTADISTICAS NFL </h1>
     <span id="sync-status"></span>
   </header>
 
@@ -21,6 +21,7 @@
     <section id="team-games-view" class="hidden">
       <button id="back-btn" onclick="showTeamGrid()">&larr; Todos los equipos</button>
       <h2 id="team-title"></h2>
+      <div id="venue-info" class="venue-info"></div>
       <div id="games-list" class="games-list"></div>
       <div id="loading" class="loading hidden">Cargando más partidos...</div>
       <div id="no-more" class="no-more hidden">No hay más partidos guardados localmente.

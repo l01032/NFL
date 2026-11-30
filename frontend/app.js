@@ -17,16 +17,46 @@ function colorsFor(abbr) {
   return TEAM_COLORS[abbr] || ["#f0a500", "#1a1a1a"];
 }
 
-// Logos locales: carpeta "logos" junto a este archivo (un PNG por equipo, nombre = abreviatura).
-// Si tu servidor sirve los archivos desde /static, cambia LOGO_DIR a "/static/logos".
-const LOGO_DIR = "logos";
-// Abreviaturas alternativas que puede mandar la API -> nombre real del archivo
-const LOGO_ALIASES = { OAK: "LV", SD: "LAC", STL: "LAR", LA: "LAR", WSH: "WAS", JAC: "JAX" };
-
-function logoFor(abbr) {
-  if (!abbr) return "";
-  return `${LOGO_DIR}/${LOGO_ALIASES[abbr] || abbr}.png`;
-}
+// Info de referencia sobre el techo/clima de cada estadio. ESTO NO VIENE DE
+// LA API (la API solo da el nombre del estadio por partido) - es informacion
+// publica que investigamos aparte y puede quedar desactualizada si un equipo
+// estrena estadio nuevo (por ejemplo, Tennessee esta construyendo un domo
+// nuevo que aun no abre; Washington, Chicago, Denver y Kansas City tienen
+// proyectos de estadio nuevo anunciados pero no construidos todavia).
+const VENUE_INFO = {
+  ARI: "Techo retráctil",
+  ATL: "Techo retráctil",
+  BAL: "Aire libre · frío moderado, lluvia ocasional",
+  BUF: "Aire libre con canopy parcial (estadio nuevo 2026) · frío, nieve, viento",
+  CAR: "Aire libre · templado y húmedo",
+  CHI: "Aire libre · frío, viento y nieve",
+  CIN: "Aire libre · frío en invierno",
+  CLE: "Aire libre · frío, viento y nieve",
+  DAL: "Techo retráctil",
+  DEN: "Aire libre · frío, seco, posible nieve (altitud)",
+  DET: "Techo fijo, domo",
+  GB: "Aire libre · frío extremo y nieve",
+  HOU: "Techo retráctil",
+  IND: "Techo retráctil",
+  JAX: "Aire libre · caluroso y húmedo",
+  KC: "Aire libre · frío, viento y nieve",
+  LV: "Techo fijo, domo",
+  LAC: "Techo fijo tipo claraboya · templado",
+  LAR: "Techo fijo tipo claraboya · templado",
+  MIA: "Aire libre · caluroso, húmedo y lluvioso",
+  MIN: "Techo fijo tipo claraboya",
+  NE: "Aire libre · frío, viento y nieve",
+  NO: "Techo fijo, domo",
+  NYG: "Aire libre · frío, viento y lluvia",
+  NYJ: "Aire libre · frío, viento y lluvia",
+  PHI: "Aire libre · frío, lluvia y nieve",
+  PIT: "Aire libre · frío, lluvia y nieve",
+  SEA: "Aire libre · fresco, lluvioso y húmedo",
+  SF: "Aire libre · templado, seco o fresco",
+  TB: "Aire libre · caluroso y húmedo",
+  TEN: "Aire libre · templado, frío en invierno (domo nuevo en construcción)",
+  WAS: "Aire libre · frío moderado y lluvia",
+};
 
 let currentTeam = null;
 let nextBefore = null;
@@ -60,59 +90,6 @@ async function loadSyncStatus() {
   }
 }
 
-// Orden de las secciones en la pantalla principal (cambia el orden aquí si quieres otro)
-const DIVISION_ORDER = ["West", "South", "North", "East"];
-const CONFERENCE_ORDER = ["AFC", "NFC"];
-// Prioridad: primero por división (West, South...), y dentro de cada una AFC y luego NFC
-const SORT_BY_CONFERENCE_FIRST = false;
-const LABEL_SEPARATOR = " ";
-
-function orderIndex(list, text) {
-  const i = list.findIndex((x) => (text || "").includes(x));
-  return i === -1 ? 99 : i;
-}
-
-function divisionLabel(t) {
-  const conf = t.conference || "";
-  const div = t.division || "Otros equipos";
-  return conf && !div.includes(conf) ? `${conf}${LABEL_SEPARATOR}${div}` : div;
-}
-
-function compareTeams(a, b) {
-  const aDiv = orderIndex(DIVISION_ORDER, a.division);
-  const bDiv = orderIndex(DIVISION_ORDER, b.division);
-  const aConf = orderIndex(CONFERENCE_ORDER, a.conference || a.division);
-  const bConf = orderIndex(CONFERENCE_ORDER, b.conference || b.division);
-  const first = SORT_BY_CONFERENCE_FIRST ? [aConf - bConf, aDiv - bDiv] : [aDiv - bDiv, aConf - bConf];
-  return first[0] || first[1] || divisionLabel(a).localeCompare(divisionLabel(b)) ||
-    String(a.full_name).localeCompare(String(b.full_name));
-}
-
-function buildTeamCard(t) {
-  const [primary, secondary] = colorsFor(t.abbreviation);
-  const card = document.createElement("div");
-  card.className = "team-card";
-  card.style.setProperty("--team-primary", primary);
-  card.style.setProperty("--team-secondary", secondary);
-  card.onclick = () => openTeam(t);
-  card.innerHTML = `
-    <div class="team-badge">
-      <img src="${logoFor(t.abbreviation)}" alt="${t.abbreviation}" loading="lazy">
-    </div>
-    <div class="team-name">${t.full_name}</div>
-  `;
-
-  // Si el logo no carga, se muestra la abreviatura como respaldo
-  const img = card.querySelector(".team-badge img");
-  img.addEventListener("error", () => {
-    const span = document.createElement("span");
-    span.className = "team-badge-abbr";
-    span.textContent = t.abbreviation;
-    img.replaceWith(span);
-  });
-  return card;
-}
-
 async function loadTeams() {
   const res = await fetch("/api/teams");
   const teams = await res.json();
@@ -120,28 +97,20 @@ async function loadTeams() {
     teamGrid.innerHTML = `<p>No hay equipos guardados todavía. Corre <code>python sync.py teams</code> primero.</p>`;
     return;
   }
-
-  // El contenedor principal ahora apila secciones; cada sección tiene su propia cuadrícula
-  teamGrid.classList.remove("team-grid");
-  teamGrid.classList.add("division-list");
   teamGrid.innerHTML = "";
-
-  const sections = new Map();
-  [...teams].sort(compareTeams).forEach((t) => {
-    const label = divisionLabel(t);
-    if (!sections.has(label)) {
-      const section = document.createElement("section");
-      section.className = "division";
-      const title = document.createElement("h2");
-      title.className = "division-title";
-      title.textContent = label;
-      const grid = document.createElement("div");
-      grid.className = "team-grid";
-      section.append(title, grid);
-      teamGrid.appendChild(section);
-      sections.set(label, grid);
-    }
-    sections.get(label).appendChild(buildTeamCard(t));
+  teams.forEach((t) => {
+    const [primary, secondary] = colorsFor(t.abbreviation);
+    const card = document.createElement("div");
+    card.className = "team-card";
+    card.style.setProperty("--team-primary", primary);
+    card.style.setProperty("--team-secondary", secondary);
+    card.onclick = () => openTeam(t);
+    card.innerHTML = `
+      <div class="team-badge"><span class="team-badge-abbr">${t.abbreviation}</span></div>
+      <div class="team-name">${t.full_name}</div>
+      <div class="team-conf">${t.conference ?? ""} ${t.division ? "· " + t.division : ""}</div>
+    `;
+    teamGrid.appendChild(card);
   });
 }
 
@@ -157,17 +126,11 @@ async function openTeam(team) {
   hasMore = true;
   gamesList.innerHTML = "";
   noMoreEl.classList.add("hidden");
-
-  // Título con el logo del equipo
-  teamTitle.textContent = "";
-  const titleLogo = document.createElement("img");
-  titleLogo.className = "title-logo";
-  titleLogo.src = logoFor(team.abbreviation);
-  titleLogo.alt = team.abbreviation;
-  titleLogo.addEventListener("error", () => titleLogo.remove());
-  teamTitle.appendChild(titleLogo);
-  teamTitle.appendChild(document.createTextNode(team.full_name));
-
+  teamTitle.textContent = team.full_name;
+  const venueNote = VENUE_INFO[team.abbreviation];
+  document.getElementById("venue-info").textContent = venueNote
+    ? `🏟️ ${venueNote} (info de referencia, no de la API — puede cambiar si el equipo estrena estadio)`
+    : "";
   const [primary, secondary] = colorsFor(team.abbreviation);
   teamGamesView.style.setProperty("--team-primary", primary);
   teamGamesView.style.setProperty("--team-secondary", secondary);
@@ -201,6 +164,7 @@ function quarterTableHTML(g) {
         <tr><td>${g.opponent_abbr}</td>${oppCells}<td><b>${g.opponent_score}</b></td></tr>
       </tbody>
     </table>
+    ${g.venue ? `<div class="venue-line">📍 ${g.venue}</div>` : ""}
   `;
 }
 
@@ -215,10 +179,7 @@ function renderGame(g) {
     <div class="game-row" role="button" tabindex="0">
       <div class="game-left">
         <span class="game-date">${g.date}${weekLabel ? " · " + weekLabel : ""}</span>
-        <span class="game-opp">
-          <img class="opp-logo" src="${logoFor(g.opponent_abbr)}" alt="" loading="lazy">
-          <span>${vs} ${g.opponent_abbr} — ${g.opponent_name}</span>
-        </span>
+        <span class="game-opp">${vs} ${g.opponent_abbr} — ${g.opponent_name}</span>
       </div>
       <div class="game-right">
         <span class="game-score">${g.team_score ?? "-"} : ${g.opponent_score ?? "-"}</span>
@@ -228,10 +189,6 @@ function renderGame(g) {
     </div>
     <div class="quarters-panel hidden">${quarterTableHTML(g)}</div>
   `;
-
-  // Si el logo del rival no carga, simplemente se oculta
-  const oppLogo = row.querySelector(".opp-logo");
-  oppLogo.addEventListener("error", () => oppLogo.remove());
 
   const header = row.querySelector(".game-row");
   const panel = row.querySelector(".quarters-panel");
