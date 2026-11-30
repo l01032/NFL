@@ -17,12 +17,6 @@ function colorsFor(abbr) {
   return TEAM_COLORS[abbr] || ["#f0a500", "#1a1a1a"];
 }
 
-// Info de referencia sobre el techo/clima de cada estadio. ESTO NO VIENE DE
-// LA API (la API solo da el nombre del estadio por partido) - es informacion
-// publica que investigamos aparte y puede quedar desactualizada si un equipo
-// estrena estadio nuevo (por ejemplo, Tennessee esta construyendo un domo
-// nuevo que aun no abre; Washington, Chicago, Denver y Kansas City tienen
-// proyectos de estadio nuevo anunciados pero no construidos todavia).
 const VENUE_INFO = {
   ARI: "Techo retráctil (se abre o cierra según el clima de ese día, no sabemos cuál para cada partido)",
   ATL: "Techo retráctil (se abre o cierra según el clima de ese día, no sabemos cuál para cada partido)",
@@ -105,8 +99,18 @@ async function loadTeams() {
     card.style.setProperty("--team-primary", primary);
     card.style.setProperty("--team-secondary", secondary);
     card.onclick = () => openTeam(t);
+
+    // Intenta cargar /logos/ABBR.png; si no existe, activa la clase fallback
     card.innerHTML = `
-      <div class="team-badge"><span class="team-badge-abbr">${t.abbreviation}</span></div>
+      <div class="team-badge">
+        <img
+          src="/logos/${t.abbreviation}.png"
+          alt="${t.full_name}"
+          class="team-logo"
+          onerror="this.parentElement.classList.add('fallback'); this.remove();"
+        />
+        <span class="team-badge-abbr">${t.abbreviation}</span>
+      </div>
       <div class="team-name">${t.full_name}</div>
       <div class="team-conf">${t.conference ?? ""} ${t.division ? "· " + t.division : ""}</div>
     `;
